@@ -1,6 +1,6 @@
 # Releases
 
-`main` is the release branch and `dev` is where work happens (see [AGENTS.md](../AGENTS.md#branches-and-releases)). Pushing a `v<major>.<minor>.<patch>` tag on `main` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml). The workflow builds the Android APK, publishes a GitHub release and triggers a Coolify redeploy (Coolify builds the server images itself from `docker-compose.yml`).
+`main` is the release branch and `dev` is where work happens (see [AGENTS.md](../AGENTS.md#branches-and-releases)). Pushing a `v<major>.<minor>.<patch>` tag on `main` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml). The workflow builds the Android APK and publishes a GitHub release. Coolify redeploys the server by itself when `main` moves and builds the images from `docker-compose.yml`.
 
 ## Version
 
@@ -53,9 +53,8 @@ On a pushed `v*.*.*` tag:
 1. **verify**: the tag must be on `main`, the tag must equal the root `package.json` `version`, the changelog entry must exist, and typecheck, lint and test must pass.
 2. **release**: right after verify, creates the GitHub release `Magpie <version>` with the changelog entry, install instructions and a compare link, so the page exists immediately. It starts as a **pre-release**, because the app's update check reads `releases/latest`, which skips pre-releases: phones keep seeing the previous version until the APK is attached. The android job promotes it to the latest release as its last step. If that job fails, the release stays a pre-release; fix the build and re-run the job, or promote it by hand (`gh release edit vX.Y.Z --prerelease=false --latest`) once the APK is attached.
 3. **android** (after release; skipped for server-only releases, see below): `expo prebuild`, then `gradlew assembleRelease`, signed with the release keystore from repository secrets, then attaches `magpie-<version>.apk` and `SHA256SUMS` to the release. It builds every ABI. Two caches keep it fast: the Gradle build cache (`setup-gradle`) and ccache for the native C++ compile (`actions/cache`). GitHub scopes caches by ref and a tag run can only read caches from its own ref or from `main`, so the tag run only **restores**; [`android-cache.yml`](../.github/workflows/android-cache.yml) builds on `main` (when it moves at a release, weekly so unused caches are not evicted after 7 days, or by hand from the Actions tab) and saves them. Until that workflow has run once on `main`, the next release builds cold (about 30 minutes); the first release after that reads the warm caches. Check `ccache --show-stats` at the end of the "Build release APK" step: hits should be well above 0%.
-4. **deploy** (after verify, does not wait for the APK): calls the Coolify deploy webhook ([`deploy.yml`](../.github/workflows/deploy.yml)), so the server redeploys. Coolify rebuilds the branch configured in the resource, so point the resource at `main`.
 
-If **verify** fails, nothing is created. If **android** fails, the release stays without an APK; re-run the job. If only **deploy** fails, re-run it or run **Deploy** by hand from the Actions tab.
+If **verify** fails, nothing is created. If **android** fails, the release stays without an APK; re-run the job. The server is not part of the workflow: Coolify redeploys by itself when `main` moves, so point the resource at `main`.
 
 ### Server-only releases
 
@@ -85,18 +84,6 @@ gh secret set ANDROID_KEY_PASSWORD
 
 On macOS, use `base64 -i magpie-release.jks` instead of `base64 -w0`. `GITHUB_TOKEN` covers the release.
 
-### 3. Coolify deploy webhook
-
-The **Deploy** workflow needs two more repository secrets:
-
-- `COOLIFY_WEBHOOK`: the resource's deploy URL, from Coolify → resource → **Webhooks** (`https://<coolify>/api/v1/deploy?uuid=<resource uuid>&force=false`).
-- `COOLIFY_TOKEN`: a Coolify API token with the **deploy** permission (Coolify → **Keys & Tokens** → API tokens). API access must be enabled in Coolify's settings.
-
-```sh
-gh secret set COOLIFY_WEBHOOK   # paste the URL
-gh secret set COOLIFY_TOKEN     # paste the token
-```
-
 ## How to release
 
 The owner says "release" (or runs these steps by hand):
@@ -125,7 +112,7 @@ git switch dev
 
 Then follow the run with `gh run watch` (or in the **Actions** tab). When it finishes, the release appears under **Releases**.
 
-The server redeploys automatically through the **deploy** job. Install the APK from the release page on the phone.
+Coolify redeploys the server by itself when `main` moves. Install the APK from the release page on the phone.
 
 ### If the workflow fails
 

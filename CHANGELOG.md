@@ -6,6 +6,15 @@ This file is shown in the app ("What's new") and used as the GitHub release note
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-15
+### Fixed
+
+- The Instagram browser fallback now finds the post in the page, so saves no longer need instaloader when the session is dead.
+
+### Security
+
+- Updated libraries to clear every known advisory in the dependency audit.
+
 ## [2.3.2] - 2026-12-15
 ### Changed
 
