@@ -163,15 +163,22 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
     });
 
     let found: BrowserPost | null = null;
+    // what the page did load, so a miss says why (login wall, other endpoint, other JSON shape)
+    const seen: string[] = [];
     const pending = new Set<Promise<void>>();
     const onResponse = (response: HTTPResponse) => {
-      if (found?.media.length || !API_JSON.test(response.url())) return;
+      if (found?.media.length) return;
+      if (!API_JSON.test(response.url())) {
+        if (/instagram\.com\/(?:api|graphql)\//.test(response.url()) && seen.length < 8) seen.push(`${response.status()} ${new URL(response.url()).pathname}`);
+        return;
+      }
       const task = response
         .text()
         .then((text) => {
           if (text.length > MAX_JSON_BYTES) return;
           const post = parseWebJson(JSON.parse(text) as unknown, shortcode);
           if (post?.media.length) found = post;
+          else if (seen.length < 8) seen.push(`${response.status()} ${new URL(response.url()).pathname} (no post in ${Object.keys(JSON.parse(text) as object).slice(0, 4).join(",")})`);
         })
         .catch(() => undefined)
         .finally(() => void pending.delete(task));
@@ -184,7 +191,13 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
     await Promise.allSettled([...pending]);
 
     // the page also embeds the post as inline JSON when it was server-rendered
-    found ??= inlinePost(await page.content(), shortcode);
+    const html = await page.content();
+    found ??= inlinePost(html, shortcode);
+    if (!found) {
+      const scripts = html.match(/<script type="application\/json"/g)?.length ?? 0;
+      const path = new URL(page.url()).pathname;
+      throw new Error(`instagram-browser: no post data. page ${path}, title "${(await page.title()).slice(0, 60)}", ${scripts} inline JSON blocks, shortcode in html: ${html.includes(shortcode)}, api calls: ${seen.join("; ") || "none"}`);
+    }
     return found;
   } finally {
     ctx.signal?.removeEventListener("abort", onAbort);
