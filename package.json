@@ -1,6 +1,6 @@
 {
   "name": "slop-magpie",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -20,11 +20,11 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
-    "eslint": "^10.12.0",
+    "eslint": "^10.17.0",
     "globals": "^17.13.0",
     "turbo": "^2.11.8",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.71.2",
-    "vitest": "^5.0.4"
+    "vitest": "^5.1.2"
   }
 }

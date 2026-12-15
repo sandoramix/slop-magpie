@@ -13,6 +13,7 @@ const API_JSON = /\/graphql\/query|\/api\/graphql|\/api\/v1\/(?:media|clips)\//;
 const ALLOWED_HOST = /(?:^|\.)(?:instagram\.com|cdninstagram\.com|fbcdn\.net|facebook\.com)$/;
 const BLOCKED_RESOURCES = new Set(["image", "media", "font", "stylesheet"]);
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
+const MAX_DEPTH = 60;
 const PAGE_TIMEOUT_MS = 45_000;
 
 const Candidate = z.looseObject({ url: z.string(), width: z.number().optional() });
@@ -45,9 +46,12 @@ function widest(list: readonly z.infer<typeof Candidate>[] | undefined): string 
 
 /** The `api/v1` item with this shortcode, wherever it sits in the JSON (graphql wraps it in `xdt_*` keys). */
 function findApiMedia(value: unknown, shortcode: string, depth = 0): ApiMedia | null {
-  if (!value || typeof value !== "object" || depth > 12) return null;
-  const parsed = ApiMedia.safeParse(value);
-  if (parsed.success && parsed.data.code === shortcode && (parsed.data.image_versions2 || parsed.data.video_versions || parsed.data.carousel_media)) return parsed.data;
+  if (!value || typeof value !== "object" || depth > MAX_DEPTH) return null;
+  // the page nests the post inside Relay wrappers (require > bbox > result > data ...) well past a dozen levels
+  if ((value as Record<string, unknown>).code === shortcode) {
+    const parsed = ApiMedia.safeParse(value);
+    if (parsed.success && (parsed.data.image_versions2 || parsed.data.video_versions || parsed.data.carousel_media)) return parsed.data;
+  }
   for (const child of Object.values(value)) {
     const found = findApiMedia(child, shortcode, depth + 1);
     if (found) return found;
@@ -88,7 +92,7 @@ export function parseWebJson(json: unknown, shortcode: string): BrowserPost | nu
 }
 
 function findKey(value: unknown, key: string, depth = 0): unknown {
-  if (!value || typeof value !== "object" || depth > 12) return undefined;
+  if (!value || typeof value !== "object" || depth > MAX_DEPTH) return undefined;
   const record = value as Record<string, unknown>;
   if (key in record) return record[key];
   for (const child of Object.values(record)) {

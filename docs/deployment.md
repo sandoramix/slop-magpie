@@ -54,7 +54,7 @@ Services:
 
 Volumes: bind mounts from `MEDIA_DIR` and `COOKIES_HOST_DIR` (see above).
 
-Redeploys can be triggered from GitHub Actions (the **Deploy** workflow, also run at the end of every release); it calls the resource's deploy webhook. Setup in [releases.md](releases.md#3-coolify-deploy-webhook).
+Coolify redeploys by itself when the configured branch (`main`) moves; no GitHub workflow or webhook is involved.
 
 Coolify builds the `api` and `worker` images on the Pi from the Dockerfiles; releases do not publish prebuilt images. See [releases.md](releases.md).
 
