@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNetscapeCookies, parseWebJson } from "./instagram-browser.ts";
+import { inlinePost, parseNetscapeCookies, parseWebJson } from "./instagram-browser.ts";
 
 describe("instagram browser strategy", () => {
   it("reads an api/v1 carousel wrapped in graphql keys, picking the widest candidate and videos first", () => {
@@ -27,6 +27,15 @@ describe("instagram browser strategy", () => {
       { url: "https://cdn.test/v.mp4", video: true },
     ]);
     expect(post).toMatchObject({ caption: "Focaccia", handle: "chef", name: "Chef Anna" });
+  });
+
+  it("finds a post nested deep inside Relay wrappers, as the server-rendered page has it", () => {
+    const item = { code: "Cabc", image_versions2: { candidates: [{ url: "https://cdn.test/a.jpg", width: 640 }] }, user: { username: "chef" } };
+    let wrapped: unknown = { data: { xdt_api__v1__media__shortcode__web_info: { items: [item] } } };
+    for (let i = 0; i < 6; i++) wrapped = { require: [["RelayPrefetchedStreamCache", "next", [], [{ __bbox: { complete: true, result: wrapped } }]]] };
+    expect(parseWebJson(wrapped, "Cabc")?.media).toEqual([{ url: "https://cdn.test/a.jpg", video: false }]);
+    const html = `<script type="application/json" data-sjs>${JSON.stringify(wrapped)}</script>`;
+    expect(inlinePost(html, "Cabc")?.handle).toBe("chef");
   });
 
   it("ignores other posts and unrelated JSON", () => {
