@@ -6,6 +6,73 @@ This file is shown in the app ("What's new") and used as the GitHub release note
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+### Added
+
+- Instagram saves have one more fallback: when the usual downloaders fail, the server opens the post in a logged-in browser with your uploaded cookies and reads the pictures and videos the page itself loads.
+
+### Upgrade notes
+
+- Redeploy so the worker image picks up Chromium (about 400 MB more). Upload your Instagram cookies in Settings → Instagram login; without a `sessionid` cookie this fallback stays off. Set `DISABLED_STRATEGIES=instagram-browser` to switch it off.
+
+## [2.2.0] - 2026-10-27
+### Added
+
+- Followers and following lists: tap the counts on your profile card in Settings (or on anyone's profile) to see who follows whom. Every row has a one-tap Unfollow, Follow back or Follow button.
+
+## [2.1.0] - 2026-10-27
+### Added
+
+- A notifications bell with the unread count in the header of every tab.
+- Items can be shown as a list (small picture, title, author, source and date) as well as a grid. Switch with the Grid/List chip on the Library tab, or under Appearance in Settings.
+
+### Changed
+
+- The tabs are Sort, Explore, Library, Folders and Settings. Settings now opens with your profile (name, items, shared, followers, bio, how much of your library is filed), then groups: Activity (notifications, feedback, saved posts, topics, filed for you, public profile, blocked people), Version and updates, Account, Sharing, Appearance, Administration (admins) and a Danger zone.
+
+### Fixed
+
+- Settings opens again: it had become a hidden tab that sent you back to Sort.
+## [2.0.1] - 2026-10-27
+### Fixed
+
+- Sharing a link to an Instagram comment now saves the comment text. Instagram's long comment ids were being rounded when read, so the comment was never found.
+- Instagram carousels keep all their pictures at full size even when the server's Instagram login has expired. The app used to fall back to a single cropped preview image; it now reads the public embed page first.
+- App updates: the downloaded file is kept and reused. Backing out of the installer, locking the screen or switching to another app no longer means downloading it again; an interrupted download continues where it stopped, and a finished one shows "Tap to install" (with a "Delete download" option).
+- What's new now shows bold text, code, italics and links as formatted text instead of the raw `**` and backtick marks.
+### Fixed
+
+- Sharing a link to an Instagram comment now saves the comment text. Instagram's long comment ids were being rounded when read, so the comment was never found.
+- Instagram carousels keep all their pictures at full size even when the server's Instagram login has expired. The app used to fall back to a single cropped preview image; it now reads the public embed page first.
+- App updates: the downloaded file is kept and reused. Backing out of the installer, locking the screen or switching to another app no longer means downloading it again; an interrupted download continues where it stopped, and a finished one shows "Tap to install" (with a "Delete download" option).
+- What's new now shows bold text, code, italics and links as formatted text instead of the raw `**` and backtick marks.
+
+## [2.0.0] - 2026-10-27
+### Added
+
+- Share what you save: turn an item public and other people can like it, save it to their own folders and tags, and follow you. A new **Explore** tab shows posts from people you follow, new posts and popular ones, and lets you find people.
+- Quick feedback: a few days after you save someone's post the app asks "How did it go?" (worked, meh, didn't work, with optional reasons), or tap "I tried it" yourself. Every shared post shows how it worked out for others.
+- A **Me** tab with your progress (how much of your library is filed, streak, shares and saves) and all feedback, either given by you or received on your posts, filterable per post.
+- Notifications, shown on the Me tab: new followers, saves and feedback on your posts, and a notice when a post you saved is deleted or made private by its owner (it then disappears from your saved posts).
+- After the app files items for you, a banner asks whether to keep or undo it (Review lists them one by one). Undone filing is remembered and not proposed again.
+- A Topics view groups your library by what items are about and turns a group into a folder in one tap (Sort tab, "Find topics in my library"). Older items join after "Refresh suggestions".
+- Ignored keywords (Settings): words like "recipe" that should never become keywords; adding one clears it from everything already saved.
+- Admins can restore hidden posts and suspended accounts from the moderation screen.
+- Posts show "More like this" from other people, and Popular ranks posts by saves and how many people said they worked.
+- Sign in or sign up with Google, GitHub or Discord, and link them to an existing account in Settings. The buttons are always visible; each one is greyed out until the server you use has it set up. Admins can see reports and create invite codes under Settings.
+- Delete your own account from Settings, and see or undo the people you blocked from the Me tab.
+- Report and block people. Servers can now allow sign-up from the app (with an invite code from the admin by default).
+- Links from TikTok, YouTube, Pinterest, X, Reddit and Facebook are now recognized: duplicates of the same post are caught across URL variants, share and short links are followed, Reddit comments you share are kept, and a blocked site still saves a bookmark with title and preview.
+
+### Changed
+
+- Keywords are smarter: `#SlowCooker`, `#slow_cooker` and "slow cooker" are now the same keyword, phrases that repeat in a caption are kept, and plurals merge with their singular. Use "Refresh suggestions" in the Sort tab once to apply this to items you already saved.
+
+### Upgrade notes
+
+- New server settings, all optional: `REGISTRATION_MODE` (`invite` by default, or `open`), `DISABLED_SOURCES` and `DISABLED_STRATEGIES` (comma lists; every site and download method is on unless listed), `EMBEDDER` (`hash` by default, `transformers`, or `off`), and `GOOGLE_`, `GITHUB_` and `DISCORD_` `CLIENT_ID` / `CLIENT_SECRET` pairs that switch each social login on. Give `DISABLED_SOURCES` the same value on the API and the worker.
+- The database gets five additive migrations on startup. Older app builds keep working.
+- Items saved before this version get topics and the new keyword spelling after you run "Refresh suggestions" once in the Sort tab.
 ## [1.8.0] - 2026-10-26
 ### Changed
 

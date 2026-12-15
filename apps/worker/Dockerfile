@@ -16,10 +16,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter "@magpie/worker..."
 
 FROM base
-ENV NODE_ENV=production PATH=/opt/tools/bin:$PATH
+ENV NODE_ENV=production PATH=/opt/tools/bin:$PATH CHROMIUM_PATH=/usr/bin/chromium
 # yt-dlp / gallery-dl / instaloader are external CLIs (Python lives only here); rebuild the image to update them
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv ca-certificates \
+ && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv ca-certificates chromium \
  && rm -rf /var/lib/apt/lists/* \
  && python3 -m venv /opt/tools \
  && /opt/tools/bin/pip install --no-cache-dir --upgrade yt-dlp gallery-dl instaloader

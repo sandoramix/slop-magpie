@@ -1,6 +1,8 @@
 import { auditLog, createDb } from "@magpie/db";
 import { ensureQueues, ItemJobData, queues, senderFromBoss } from "@magpie/jobs";
+import { enabledSourcesWithout } from "@magpie/shared/sources";
 import { createBlobStore } from "@magpie/storage";
+import { createEmbedder } from "./embeddings/index.ts";
 import { PgBoss } from "pg-boss";
 import type { WorkerContext } from "./context.ts";
 import { env, toolEnv } from "./env.ts";
@@ -48,6 +50,7 @@ const ctx: WorkerContext = {
   log,
   strategies,
   cookiesDir: env.COOKIES_DIR,
+  browserPath: env.CHROMIUM_PATH ?? null,
   sessionsDir: env.SESSIONS_DIR,
   logins:
     env.INSTAGRAM_USERNAME ? { instagram: { username: env.INSTAGRAM_USERNAME, password: env.INSTAGRAM_PASSWORD ?? null } } : {},
@@ -55,6 +58,9 @@ const ctx: WorkerContext = {
   maxVideoBytes: env.MAX_VIDEO_MB * MB,
   maxDownloadBytes: env.MAX_DOWNLOAD_MB * MB,
   autoAssignThreshold: env.AUTO_ASSIGN_THRESHOLD,
+  enabledSources: enabledSourcesWithout(env.DISABLED_SOURCES),
+  disabledStrategies: env.DISABLED_STRATEGIES,
+  embedder: await createEmbedder(env.EMBEDDER, log),
   async audit(action, details) {
     try {
       await db.insert(auditLog).values({ action, ip: null, userAgent: null, details });

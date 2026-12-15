@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { ActAsBanner } from "@/components/account-chrome";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { AutoFiledBanner } from "@/components/auto-filed-banner";
 import { Chip } from "@/components/chip";
 import { ItemBrowser } from "@/components/item-browser";
 import { UpdateCard } from "@/components/update-card";
@@ -12,6 +13,7 @@ import { alert } from "@/lib/alert";
 import { startInstall } from "@/lib/install-update";
 import { useMe } from "@/lib/queries";
 import { useUpdateCheck } from "@/lib/updates";
+import { useSettings } from "@/stores/settings";
 
 /** Versions already offered in a dialog during this app launch. */
 const promptedVersions = new Set<string>();
@@ -40,6 +42,8 @@ export default function Library() {
   const [text, setText] = useState("");
   const [favorite, setFavorite] = useState(false);
   const [kind, setKind] = useState<ItemKind | null>(null);
+  const viewMode = useSettings((s) => s.viewMode);
+  const setViewMode = useSettings((s) => s.setViewMode);
   const update = useUpdateCheck();
   const available = update.data;
   const me = useMe();
@@ -91,6 +95,7 @@ export default function Library() {
       {available ? (
         <UpdateCard update={available} className="mx-3 mt-2" />
       ) : null}
+      <AutoFiledBanner />
       <View className="gap-2 px-3 pb-1 pt-2">
         <Input
           clearable
@@ -102,6 +107,13 @@ export default function Library() {
           returnKeyType="search"
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+          <Chip
+            label={viewMode === "grid" ? "▦ Grid" : "☰ List"}
+            active
+            onPress={() => {
+              setViewMode(viewMode === "grid" ? "list" : "grid");
+            }}
+          />
           <Chip
             label="Favorites"
             active={favorite}
