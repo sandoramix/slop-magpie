@@ -5,6 +5,8 @@ All notable changes to Magpie are listed here. The format follows [Keep a Change
 This file is shown in the app ("What's new") and used as the GitHub release notes, so entries are written for users, not as commit messages. See [docs/releases.md](docs/releases.md).
 
 ## [Unreleased]
+
+## [2.4.0] - 2026-12-15
 ### Added
 
 - Edit the caption of a saved post. Downloading the post again keeps your text.
