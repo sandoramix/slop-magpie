@@ -50,6 +50,7 @@ const ctx: WorkerContext = {
   log,
   strategies,
   cookiesDir: env.COOKIES_DIR,
+  browserPath: env.CHROMIUM_PATH ?? null,
   sessionsDir: env.SESSIONS_DIR,
   logins:
     env.INSTAGRAM_USERNAME ? { instagram: { username: env.INSTAGRAM_USERNAME, password: env.INSTAGRAM_PASSWORD ?? null } } : {},

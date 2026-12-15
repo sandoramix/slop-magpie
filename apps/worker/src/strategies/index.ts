@@ -1,6 +1,7 @@
 import { direct } from "./direct.ts";
 import { fxtwitter } from "./fxtwitter.ts";
 import { galleryDl } from "./gallery-dl.ts";
+import { instagramBrowser } from "./instagram-browser.ts";
 import { instagramEmbed } from "./instagram-embed.ts";
 import { instaloader } from "./instaloader.ts";
 import { oembed } from "./oembed.ts";
@@ -19,6 +20,7 @@ export const strategies: Readonly<Record<StrategyId, Strategy>> = {
   "reddit-json": redditJson,
   fxtwitter,
   "instagram-embed": instagramEmbed,
+  "instagram-browser": instagramBrowser,
 };
 
 export * from "./types.ts";

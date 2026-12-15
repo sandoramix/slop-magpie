@@ -18,6 +18,8 @@ export const env = createEnv({
         const wanted = s.split(",").map((x) => x.trim().toLowerCase());
         return strategyIds.filter((id) => wanted.includes(id));
       }),
+    // Chromium for the instagram-browser strategy; the worker image installs it at /usr/bin/chromium
+    CHROMIUM_PATH: z.string().min(1).optional(),
     COOKIES_DIR: z.string().min(1),
     SESSIONS_DIR: z.string().min(1).default("./secrets/sessions"),
     // optional: log in automatically and renew the session instead of uploading instagram.txt

@@ -2,7 +2,7 @@ import type { Logger } from "../logger.ts";
 import type { Guard } from "../net/ssrf.ts";
 import type { Runner } from "../tools/run.ts";
 
-export const strategyIds = ["instaloader", "yt-dlp", "gallery-dl", "opengraph", "direct", "oembed", "reddit-json", "fxtwitter", "instagram-embed"] as const;
+export const strategyIds = ["instaloader", "yt-dlp", "gallery-dl", "opengraph", "direct", "oembed", "reddit-json", "fxtwitter", "instagram-embed", "instagram-browser"] as const;
 export type StrategyId = (typeof strategyIds)[number];
 
 export interface FetchedFile {
@@ -62,6 +62,8 @@ export interface StrategyContext {
   /** Empty per-job directory; deleted after the job. */
   tmpDir: string;
   cookiesFile: string | null;
+  /** Chromium executable (CHROMIUM_PATH) for strategies that drive a browser; null when none is installed. */
+  browserPath?: string | null;
   login: StrategyLogin | null;
   guard: Guard;
   run: Runner;

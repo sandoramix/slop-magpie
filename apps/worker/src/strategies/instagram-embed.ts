@@ -41,7 +41,7 @@ function balancedObject(text: string, start: number): string | null {
   return null;
 }
 
-function mediaFrom(value: unknown): EmbeddedPost | null {
+export function mediaFrom(value: unknown): EmbeddedPost | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
   const direct = Media.safeParse(record.shortcode_media);

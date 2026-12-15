@@ -5,6 +5,9 @@ All notable changes to Magpie are listed here. The format follows [Keep a Change
 This file is shown in the app ("What's new") and used as the GitHub release notes, so entries are written for users, not as commit messages. See [docs/releases.md](docs/releases.md).
 
 ## [Unreleased]
+### Added
+
+- Instagram saves have one more fallback: when the usual downloaders fail, the server opens the post in a logged-in browser with your uploaded cookies and reads the pictures and videos the page itself loads.
 
 ## [2.2.0] - 2026-10-27
 ### Added

@@ -213,6 +213,7 @@ export async function fetchItem(ctx: WorkerContext, job: FetchJobInfo): Promise<
       ...(commentId ? { commentId } : {}),
       tmpDir,
       cookiesFile: await cookiesFor(ctx, source, tmpDir),
+      browserPath: ctx.browserPath,
       login: loginFor(ctx, source),
       guard: ctx.guard,
       run: ctx.run,

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { parseNetscapeCookies, parseWebJson } from "./instagram-browser.ts";
+
+describe("instagram browser strategy", () => {
+  it("reads an api/v1 carousel wrapped in graphql keys, picking the widest candidate and videos first", () => {
+    const json = {
+      data: {
+        xdt_api__v1__media__shortcode__web_info: {
+          items: [
+            {
+              code: "Cabc",
+              taken_at: 1760000000,
+              caption: { text: " Focaccia " },
+              user: { username: "chef", full_name: "Chef Anna" },
+              carousel_media: [
+                { image_versions2: { candidates: [{ url: "https://cdn.test/small.jpg", width: 320 }, { url: "https://cdn.test/big.jpg", width: 1080 }] } },
+                { image_versions2: { candidates: [{ url: "https://cdn.test/cover.jpg", width: 1080 }] }, video_versions: [{ url: "https://cdn.test/v.mp4", width: 720 }] },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const post = parseWebJson(json, "Cabc");
+    expect(post?.media).toEqual([
+      { url: "https://cdn.test/big.jpg", video: false },
+      { url: "https://cdn.test/v.mp4", video: true },
+    ]);
+    expect(post).toMatchObject({ caption: "Focaccia", handle: "chef", name: "Chef Anna" });
+  });
+
+  it("ignores other posts and unrelated JSON", () => {
+    expect(parseWebJson({ code: "Zzz", image_versions2: { candidates: [{ url: "https://cdn.test/a.jpg" }] } }, "Cabc")).toBeNull();
+    expect(parseWebJson({ hello: "world" }, "Cabc")).toBeNull();
+  });
+
+  it("converts Instagram cookies from a Netscape file and drops other sites", () => {
+    const text = [
+      "# Netscape HTTP Cookie File",
+      "#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t1893456000\tsessionid\tabc%3A123",
+      ".instagram.com\tTRUE\t/\tTRUE\t0\tcsrftoken\ttok",
+      ".example.com\tTRUE\t/\tFALSE\t0\tother\tx",
+    ].join("\n");
+    const cookies = parseNetscapeCookies(text);
+    expect(cookies.map((c) => c.name)).toEqual(["sessionid", "csrftoken"]);
+    expect(cookies[0]).toMatchObject({ httpOnly: true, secure: true, expires: 1893456000, value: "abc%3A123" });
+    expect(cookies[1]).not.toHaveProperty("expires");
+  });
+});

@@ -18,6 +18,8 @@ export interface WorkerContext {
   log: Logger;
   strategies: Readonly<Record<StrategyId, Strategy>>;
   cookiesDir: string;
+  /** Chromium executable for the browser strategies (CHROMIUM_PATH); null when unset. */
+  browserPath: string | null;
   /** Writable; holds sessions created by automatic logins (src/sessions.ts). */
   sessionsDir: string;
   /** Credentials per source id; a source with an entry and a `login` hook keeps its own session. */
