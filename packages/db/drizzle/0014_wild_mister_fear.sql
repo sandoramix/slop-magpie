@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "caption_edited" boolean DEFAULT false NOT NULL;

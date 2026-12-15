@@ -254,7 +254,7 @@ export async function fetchItem(ctx: WorkerContext, job: FetchJobInfo): Promise<
         .set({
           kind,
           title: item.title ?? result.title?.trim() ?? (caption ? titleFromCaption(caption) : null),
-          caption: caption ?? item.caption,
+          caption: item.captionEdited ? item.caption : (caption ?? item.caption),
           ...(commentId ? { sharedComment: sharedCommentOf(commentId, result.comment, item.sharedComment) } : {}),
           authorHandle: result.author?.handle ?? item.authorHandle,
           authorName: result.author?.name ?? item.authorName,

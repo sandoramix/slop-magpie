@@ -106,6 +106,8 @@ export const ItemDetail = ItemSummary.extend({
   authorName: z.string().nullable(),
   authorUrl: z.string().nullable(),
   caption: z.string().nullable(),
+  /** The owner rewrote the caption; a refetch keeps it. */
+  captionEdited: z.boolean().default(false),
   /** Present when the saved link was a comment on a post. */
   sharedComment: SharedComment.nullable(),
   notes: z.string().nullable(),
@@ -136,6 +138,8 @@ export const UpdateItemBody = z
   .object({
     title: z.string().trim().max(500).nullable(),
     notes: z.string().max(10_000).nullable(),
+    /** Replaces the downloaded caption and stops refetches from overwriting it. */
+    caption: z.string().max(10_000).nullable(),
     workflow: Workflow,
     favorite: z.boolean(),
     visibility: Visibility,

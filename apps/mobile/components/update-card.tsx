@@ -21,7 +21,7 @@ export function UpdateCard({ update, className }: { update: UpdateInfo; classNam
   }, [update]);
 
   return (
-    <View className={cn("gap-2 rounded-lg bg-primary px-3 py-2", className)}>
+    <View className={cn("gap-2 rounded-xl bg-primary p-4", className)}>
       {state.status === "idle" ? (
         <Pressable
           onPress={() => {

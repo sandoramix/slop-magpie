@@ -170,6 +170,7 @@ export async function getItem(deps: ServiceDeps, id: string, db: Db = deps.db): 
     authorName: item.authorName,
     authorUrl: item.authorUrl,
     caption: item.caption,
+    captionEdited: item.captionEdited,
     sharedComment: parseSharedComment(item.sharedComment),
     notes: item.notes,
     postedAt: iso(item.postedAt),
@@ -373,6 +374,10 @@ export async function updateItem(deps: ServiceDeps, id: string, body: UpdateItem
     if (body.visibility !== undefined) Object.assign(patch, await applyVisibility(tx, deps.userId, id, current, body.visibility));
     if (body.title !== undefined) patch.title = body.title === "" ? null : body.title;
     if (body.notes !== undefined) patch.notes = body.notes === "" ? null : body.notes;
+    if (body.caption !== undefined) {
+      patch.caption = body.caption === null || body.caption.trim() === "" ? null : body.caption.trim();
+      patch.captionEdited = true;
+    }
     if (body.workflow !== undefined) patch.workflow = body.workflow;
     if (body.favorite !== undefined) patch.favorite = body.favorite;
     if (body.rating !== undefined) patch.rating = body.rating;

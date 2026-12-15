@@ -1,6 +1,7 @@
 import type { ItemDetail } from "@magpie/shared/api";
 import { Check, Circle, X } from "lucide-react-native";
 import { ActivityIndicator, View } from "react-native";
+import { MediaCarousel } from "@/components/media-carousel";
 import { Image } from "@/components/styled";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -39,7 +40,10 @@ export function ImportPreview({ item }: { item: ItemDetail }) {
   const text = item.title ?? item.caption;
   return (
     <View className="overflow-hidden rounded-xl border border-border bg-card">
-      {item.thumbUrl ? (
+      {steps.download === "done" && item.media.length > 0 ? (
+        // downloaded: the real photos and videos, not just the first frame
+        <MediaCarousel media={item.media} fallbackRatio={item.aspectRatio} />
+      ) : item.thumbUrl ? (
         <Image source={{ uri: item.thumbUrl }} className="aspect-video w-full bg-muted" contentFit="cover" />
       ) : (
         <View className="aspect-video items-center justify-center bg-muted">
@@ -50,13 +54,18 @@ export function ImportPreview({ item }: { item: ItemDetail }) {
         {item.authorHandle ? <Text className="text-xs font-medium text-muted-foreground">@{item.authorHandle}</Text> : null}
         {text ? <Text className="text-sm font-medium" numberOfLines={2}>{text}</Text> : null}
         {item.caption && item.title && item.caption !== item.title ? (
-          <Text className="text-sm text-muted-foreground" numberOfLines={6}>{item.caption}</Text>
+          <Text className="text-sm text-muted-foreground" numberOfLines={steps.download === "done" ? 12 : 6}>{item.caption}</Text>
         ) : null}
         {item.sharedComment ? <SharedCommentCard comment={item.sharedComment} compact /> : null}
+        {steps.download === "done" && item.media.length > 0 ? (
+          <Text className="text-xs text-muted-foreground">
+            {item.media.length === 1 ? "1 file" : `${String(item.media.length)} files`} downloaded
+          </Text>
+        ) : null}
         <View className="gap-1 pt-1">
           <Step label="Link saved" state={steps.saved} />
           <Step label={steps.download === "failed" ? (item.fetchError ?? "Download failed") : "Downloading"} state={steps.download} />
-          <Step label="Preview ready" state={steps.preview} />
+          <Step label="Media ready" state={steps.preview} />
         </View>
       </View>
     </View>

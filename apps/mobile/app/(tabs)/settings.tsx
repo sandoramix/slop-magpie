@@ -6,6 +6,7 @@ import {
   Bookmark,
   Compass,
   EyeOff,
+  KeyRound,
   Camera,
   MessageSquareHeart,
   ShieldAlert,
@@ -23,7 +24,7 @@ import { DeleteAccountSection } from "@/components/delete-account";
 import { IdentitiesSection } from "@/components/identities-section";
 import { ProgressBar } from "@/components/progress-bar";
 import { Panel, Row, Section } from "@/components/settings-ui";
-import { StorageMeter } from "@/components/storage-meter";
+import { StorageCard } from "@/components/storage-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
@@ -183,6 +184,7 @@ export default function SettingsScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   // the server is the source of truth for the role (it may have changed since the account was added)
   const role = me.data?.isAdmin;
@@ -236,6 +238,7 @@ export default function SettingsScreen() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-5 p-4 pb-24" keyboardShouldPersistTaps="handled">
       <ProfileCard />
+      <StorageCard />
 
       <Section title="Activity">
         <Row icon={Users} label="Followers and following" onPress={() => { router.push({ pathname: "/follows", params: { name: name ?? "", tab: "followers" } }); }} />
@@ -248,18 +251,16 @@ export default function SettingsScreen() {
         <Row icon={UserX} label="Blocked people" onPress={go("/blocked")} />
       </Section>
 
-      <Section title="Version and updates">
-        <Panel>
-          <AppVersionCard />
-        </Panel>
-      </Section>
+      <View className="gap-1.5">
+        <Text className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Version and updates</Text>
+        <AppVersionCard />
+      </View>
 
       <Section title="Account">
         <Panel>
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
             {account?.url}
           </Text>
-          {me.data?.storage ? <StorageMeter storage={me.data.storage} /> : null}
           {me.data ? (
             <View className="gap-1">
               <Text className="text-sm text-muted-foreground">Display name</Text>
@@ -271,8 +272,17 @@ export default function SettingsScreen() {
         <Row icon={Users} label="Switch or add account" onPress={go("/accounts")} />
         <Row icon={EyeOff} label="Ignored keywords" onPress={go("/stop-terms")} />
         {me.data ? (
+          <Row
+            icon={KeyRound}
+            label={me.data.hasPassword ? "Change password" : "Choose a password"}
+            detail={passwordOpen ? "Hide" : undefined}
+            onPress={() => {
+              setPasswordOpen((open) => !open);
+            }}
+          />
+        ) : null}
+        {me.data && passwordOpen ? (
           <Panel>
-            <Text className="font-medium">{me.data.hasPassword ? "Change password" : "Choose a password"}</Text>
             <Text className="text-xs text-muted-foreground">
               {me.data.hasPassword
                 ? "Other devices are signed out when you change it."
