@@ -1,3 +1,15 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Transitive dependencies with published advisories; the parents have not moved yet. Drop an entry once `pnpm audit` is clean without it.
+overrides:
+  "esbuild@<0.25.0": ">=0.25.0"
+  "uuid@<11.1.1": ">=11.1.1"
+  "postcss-selector-parser@<6.1.5": ">=6.1.5"
+  "minimatch@<11.0.8": ">=11.0.8"
+  "glob@<13.0.7": ">=13.0.7"
+  "cross-spawn@<7.1.1": ">=7.1.1"
+  "ws@<7.5.14": ">=7.5.14"
+  "terser@<5.51.3": ">=5.51.3"
+  "css-what@<8.1.0": ">=8.1.0"
