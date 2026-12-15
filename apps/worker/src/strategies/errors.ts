@@ -3,6 +3,14 @@ import { BlockedTargetError } from "../net/ssrf.ts";
 import { ToolError } from "../tools/run.ts";
 import { HttpStatusError } from "./download.ts";
 
+/**
+ * A strategy that is sure the post no longer exists (a logged-in browser got Instagram's "Page not found"). It ends the
+ * chain: the other strategies would only fail or fall back to a link preview, and the item would be fetched again.
+ */
+export class PostGoneError extends Error {
+  override name = "PostGoneError";
+}
+
 export type ErrorClass = "blocked" | "gone" | "retry" | "fatal";
 
 const GONE =

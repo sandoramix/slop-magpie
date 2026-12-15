@@ -69,7 +69,7 @@ Not part of the versioned API. `GET /invite` (no auth, static HTML) is the page 
 | POST | `/items` | `{ url, folderIds?, tagIds?, notes? }` → `202` new item, `200` if already saved (dedupe by canonical URL / source item id). Any public http(s) URL is accepted; unknown sites use the `generic` source. `422 unsupported_url` only for non-http(s) or blocked (private/internal) targets. `403 forbidden` when the library is at its storage limit (new saves are refused until space is freed or the limit raised) |
 | GET | `/items` | list/search, cursor-paginated. Query: `q`, `folderId`, `includeSubfolders`, `tagId[]`, `source[]`, `kind[]`, `workflow`, `favorite`, `fetchStatus`, `availability`, `sort` (`saved_desc`, `saved_asc`, `posted_desc`, `relevance`), `cursor`, `limit` |
 | GET | `/items/:id` | full item: media (with signed URLs), folders, tags, keywords, suggestions |
-| PATCH | `/items/:id` | `title`, `notes`, `workflow`, `favorite`, `rating`, `custom` |
+| PATCH | `/items/:id` | `title`, `notes`, `caption` (replaces the downloaded caption; `captionEdited` becomes `true` and refetches keep it), `workflow`, `favorite`, `rating`, `custom` |
 | DELETE | `/items/:id` | deletes item + blobs |
 | POST | `/items/:id/refetch` | re-run pipeline (e.g. after failure) |
 | GET | `/items/:id/similar` | ids of unsorted items (no tag, no folder) sharing keywords with this one → `{ ids }` |

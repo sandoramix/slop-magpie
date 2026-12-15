@@ -24,6 +24,8 @@ export const items = pgTable(
     authorName: text(),
     authorUrl: text(),
     caption: text(),
+    // set when the owner rewrote the caption; a refetch then keeps it instead of the site's text
+    captionEdited: boolean().notNull().default(false),
     // comment a shared link pointed at (`SharedComment` in packages/shared), validated on read
     sharedComment: jsonb().$type<unknown>(),
     title: text(),

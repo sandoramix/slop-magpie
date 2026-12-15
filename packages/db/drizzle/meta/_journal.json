@@ -99,6 +99,13 @@
       "when": 1793095901846,
       "tag": "0013_shocking_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797341608036,
+      "tag": "0014_wild_mister_fear",
+      "breakpoints": true
     }
   ]
 }

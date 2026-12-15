@@ -1,6 +1,7 @@
 import { access, readFile } from "node:fs/promises";
-import puppeteer, { type CookieData, type HTTPResponse } from "puppeteer-core";
+import puppeteer, { type CookieData, type HTTPResponse, type Page } from "puppeteer-core";
 import { z } from "zod";
+import { PostGoneError } from "./errors.ts";
 import { downloadMedia, HttpStatusError } from "./download.ts";
 import { type EmbeddedPost, mediaFrom, mediaUrls } from "./instagram-embed.ts";
 import { type FetchedFile, type FetchResult, kindOf, type Strategy, type StrategyContext, USER_AGENT } from "./types.ts";
@@ -16,17 +17,19 @@ const MAX_JSON_BYTES = 4 * 1024 * 1024;
 const MAX_DEPTH = 60;
 const PAGE_TIMEOUT_MS = 45_000;
 
-const Candidate = z.looseObject({ url: z.string(), width: z.number().optional() });
-const Versions = z.looseObject({ candidates: z.array(Candidate).optional() });
+// Instagram sends explicit nulls ("carousel_media": null on a single photo), so every optional field is nullish
+const Candidate = z.looseObject({ url: z.string(), width: z.number().nullish() });
+const Versions = z.looseObject({ candidates: z.array(Candidate).nullish() });
+const Who = z.looseObject({ username: z.string().nullish(), full_name: z.string().nullish() });
 const ApiMedia = z.looseObject({
   code: z.string(),
-  taken_at: z.number().optional(),
-  image_versions2: Versions.optional(),
-  video_versions: z.array(Candidate).optional(),
-  carousel_media: z.array(z.looseObject({ image_versions2: Versions.optional(), video_versions: z.array(Candidate).optional() })).optional(),
-  caption: z.looseObject({ text: z.string().optional() }).nullish(),
-  user: z.looseObject({ username: z.string().optional(), full_name: z.string().nullish() }).optional(),
-  owner: z.looseObject({ username: z.string().optional(), full_name: z.string().nullish() }).optional(),
+  taken_at: z.number().nullish(),
+  image_versions2: Versions.nullish(),
+  video_versions: z.array(Candidate).nullish(),
+  carousel_media: z.array(z.looseObject({ image_versions2: Versions.nullish(), video_versions: z.array(Candidate).nullish() })).nullish(),
+  caption: z.looseObject({ text: z.string().nullish() }).nullish(),
+  user: Who.nullish(),
+  owner: Who.nullish(),
 });
 type ApiMedia = z.infer<typeof ApiMedia>;
 
@@ -38,7 +41,7 @@ export interface BrowserPost {
   postedAt?: Date;
 }
 
-function widest(list: readonly z.infer<typeof Candidate>[] | undefined): string | undefined {
+function widest(list: readonly z.infer<typeof Candidate>[] | null | undefined): string | undefined {
   let best: z.infer<typeof Candidate> | undefined;
   for (const c of list ?? []) if (!best || (c.width ?? 0) > (best.width ?? 0)) best = c;
   return best?.url;
@@ -57,6 +60,56 @@ function findApiMedia(value: unknown, shortcode: string, depth = 0): ApiMedia | 
     if (found) return found;
   }
   return null;
+}
+
+/** Why the first object carrying this shortcode did not parse as a post, for the error message. */
+export function explainMiss(json: unknown, shortcode: string, depth = 0): string | null {
+  if (!json || typeof json !== "object" || depth > MAX_DEPTH) return null;
+  if ((json as Record<string, unknown>).code === shortcode) {
+    const parsed = ApiMedia.safeParse(json);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return `${issue?.path.join(".") ?? "?"}: ${issue?.message ?? "invalid"}`;
+    }
+    if (!(parsed.data.image_versions2 || parsed.data.video_versions || parsed.data.carousel_media)) return `no media fields; keys: ${Object.keys(json).slice(0, 14).join(",")}`;
+  }
+  for (const child of Object.values(json)) {
+    const found = explainMiss(child, shortcode, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/** The numeric media id behind a shortcode: the shortcode is that number written in base 64. */
+export function mediaIdOf(shortcode: string): string {
+  let id = 0n;
+  for (const ch of shortcode) {
+    const digit = ID_ALPHABET.indexOf(ch);
+    if (digit < 0) throw new Error("not an Instagram shortcode");
+    id = id * 64n + BigInt(digit);
+  }
+  return id.toString();
+}
+
+const MediaInfoReply = z.object({ status: z.number(), body: z.string() });
+
+/** `GET /api/v1/media/<id>/info/` made by the page itself; `note` says what came back when there is no post. */
+async function mediaInfo(page: Page, mediaId: string, csrf: string): Promise<{ post: unknown; note: string }> {
+  const headers = { "x-ig-app-id": "936619743392459", "x-csrftoken": csrf, "x-requested-with": "XMLHttpRequest", accept: "*/*" };
+  // a string, because this file has no DOM types; it runs in the page
+  const script = `(async () => {
+    const r = await fetch("/api/v1/media/" + ${JSON.stringify(mediaId)} + "/info/", { credentials: "include", headers: ${JSON.stringify(headers)} });
+    return { status: r.status, body: await r.text() };
+  })()`;
+  const reply = MediaInfoReply.safeParse(await page.evaluate(script));
+  if (!reply.success) return { post: null, note: "no reply" };
+  try {
+    return { post: JSON.parse(reply.data.body) as unknown, note: `HTTP ${reply.data.status}` };
+  } catch {
+    return { post: null, note: `HTTP ${reply.data.status}, not JSON: ${reply.data.body.slice(0, 80).replace(/\s+/g, " ")}` };
+  }
 }
 
 /** A post out of one JSON response, in either of the shapes Instagram's web app uses; null when it holds no post. */
@@ -121,6 +174,21 @@ export function parseNetscapeCookies(text: string): CookieData[] {
       ...(Number.isFinite(exp) && exp > 0 ? { expires: exp } : {}),
     }];
   });
+}
+
+/** What was wrong with the page JSON that held the shortcode, when no post came out of it. */
+function inlineMiss(html: string, shortcode: string): string {
+  for (const match of html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    const text = match[1];
+    if (!text?.includes(shortcode)) continue;
+    try {
+      const why = explainMiss(JSON.parse(text) as unknown, shortcode);
+      if (why) return why;
+    } catch {
+      // not JSON
+    }
+  }
+  return "no object with the shortcode as its code";
 }
 
 /** The post out of the `<script type="application/json">` blocks of a server-rendered page. */
@@ -197,10 +265,24 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
     // the page also embeds the post as inline JSON when it was server-rendered
     const html = await page.content();
     found ??= inlinePost(html, shortcode);
+    // logged in (checked above) and still "Page not found": the post was deleted or removed, not rate limited
+    if (!found && /^page not found/i.test(await page.title())) throw new PostGoneError("This post is no longer available on Instagram (deleted or removed)");
+    // The page itself does not carry the post in a shape we can rely on, so ask the web API the page uses, from inside
+    // the logged-in page (same origin, session cookies). Same endpoint and app id that instauto and gallery-dl use.
+    let apiNote = "";
+    if (!found) {
+      const csrf = cookies.find((c) => c.name === "csrftoken")?.value ?? "";
+      const reply = await mediaInfo(page, mediaIdOf(shortcode), csrf);
+      found = reply.post ? parseWebJson(reply.post, shortcode) : null;
+      if (!found?.media.length) {
+        found = null;
+        apiNote = `, media info: ${reply.note}`;
+      }
+    }
     if (!found) {
       const scripts = html.match(/<script type="application\/json"/g)?.length ?? 0;
       const path = new URL(page.url()).pathname;
-      throw new Error(`instagram-browser: no post data. page ${path}, title "${(await page.title()).slice(0, 60)}", ${scripts} inline JSON blocks, shortcode in html: ${html.includes(shortcode)}, api calls: ${seen.join("; ") || "none"}`);
+      throw new Error(`instagram-browser: no post data. page ${path}, title "${(await page.title()).slice(0, 60)}", ${scripts} inline JSON blocks, shortcode in html: ${html.includes(shortcode)}, mismatch: ${inlineMiss(html, shortcode)}, api calls: ${seen.join("; ") || "none"}${apiNote}`);
     }
     return found;
   } finally {

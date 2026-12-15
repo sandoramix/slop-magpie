@@ -1,5 +1,5 @@
 import { BlockedTargetError } from "../net/ssrf.ts";
-import { classifyError, type ErrorClass, errorMessage, logUrl } from "./errors.ts";
+import { classifyError, PostGoneError, type ErrorClass, errorMessage, logUrl } from "./errors.ts";
 import type { FetchResult, Strategy, StrategyContext, StrategyId } from "./types.ts";
 
 export interface Attempt {
@@ -35,6 +35,11 @@ export async function runChain(order: readonly Strategy[], ctx: StrategyContext)
       errors.push({ strategy: strategy.id, class: "fatal", message: "no media found" });
       if (!best || metadataScore(result) > metadataScore(best.result)) best = { result, strategy: strategy.id };
     } catch (error) {
+      // a confirmed deletion is final too: flag the item gone instead of keeping a preview that gets fetched again
+      if (error instanceof PostGoneError) {
+        attempts.push({ strategy: strategy.id, ok: false, error: errorMessage(error), class: "gone" });
+        return { ok: false, errorClass: "gone", error: errorMessage(error), attempts };
+      }
       // a blocked target is final: no other strategy may touch it either
       if (error instanceof BlockedTargetError && error.reason !== "too_large") {
         attempts.push({ strategy: strategy.id, ok: false, error: errorMessage(error), class: "blocked" });

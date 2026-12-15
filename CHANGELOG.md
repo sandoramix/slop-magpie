@@ -5,6 +5,23 @@ All notable changes to Magpie are listed here. The format follows [Keep a Change
 This file is shown in the app ("What's new") and used as the GitHub release notes, so entries are written for users, not as commit messages. See [docs/releases.md](docs/releases.md).
 
 ## [Unreleased]
+### Added
+
+- Edit the caption of a saved post. Downloading the post again keeps your text.
+- Settings shows your storage at the top: used, free and the limit, with a warning when it is nearly full.
+- Every text you edit on an item (title, caption, notes, details) shows "Saving…", "Saved" or "Couldn't save · Retry", and saves when you leave the screen.
+
+### Changed
+
+- The item screen is regrouped into About, Organize, Sharing and Details cards. Titles wrap, notes grow as you type and the keyboard no longer hides the field you are in.
+- Dates are three boxes with a Today button, durations are hours and minutes, and a number that is not a number says so instead of being ignored.
+- After sharing a link, the filing screen shows the downloaded photos and videos and the full caption as soon as the download finishes, not just a preview picture.
+- The update card in Settings is its own card instead of sitting inside another one, and the password form is hidden until you ask for it.
+
+### Fixed
+
+- Instagram posts that were deleted or removed are now marked "gone" in your library and are no longer fetched again and again.
+- The Instagram browser fallback reads the post through Instagram's own post API, so it works where it found nothing before.
 
 ## [2.3.3] - 2026-12-15
 ### Fixed
