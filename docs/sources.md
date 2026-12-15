@@ -57,7 +57,7 @@ interface FetchResult {
 | `instaloader` | `instaloader -- -<shortcode>` into a temp dir | Instagram posts, carousels and reels, with its own logged-in session (see [Automatic login](#automatic-login)) |
 | `yt-dlp` | `yt-dlp -J` + download | videos on 1800+ sites (Instagram reels, TikTok, YouTube/Shorts, X, Reddit, Facebook, Vimeo, Pinterest video pins, ...) |
 | `gallery-dl` | `gallery-dl -j` + download | image posts/galleries/carousels (Instagram posts, Pinterest, Reddit galleries, Tumblr, X images, DeviantArt, ...) |
-| `instagram-browser` | `puppeteer-core` + system Chromium, logged in with the uploaded cookies; reads the graphql / `api/v1` JSON the Instagram web app loads (technique from [instauto](https://github.com/mifi/SimpleInstaBot/tree/master/packages/instauto)), then downloads the media through the SSRF guard. Heavy, so late in the chain; skipped without `CHROMIUM_PATH` or cookies. The browser may only reach Instagram/Meta hosts |
+| `instagram-browser` | `puppeteer-core` + system Chromium, logged in with the uploaded cookies; reads the graphql / `api/v1` JSON the Instagram web app loads (technique from [instauto](https://github.com/mifi/SimpleInstaBot/tree/master/packages/instauto)), then downloads the media through the SSRF guard. First in the Instagram chain; skipped without `CHROMIUM_PATH` or cookies. The browser may only reach Instagram/Meta hosts |
 | `opengraph` | HTTP GET + parse `og:*` / `twitter:*` / oEmbed / JSON-LD | any web page: title, description, preview image, sometimes `og:video` |
 | `direct` | HTTP GET of the URL itself | direct links to `.mp4`, `.jpg`, `.png`, `.webp`, `.gif` |
 | `oembed` | the site's oEmbed endpoint (YouTube, TikTok, X, Reddit, Pinterest, Vimeo) | title, author and thumbnail without a login; never video, so it is a `link` fallback |
@@ -83,7 +83,7 @@ This means most sites work out of the box; a dedicated source is only needed for
 
 | id | Strategies | Notes |
 |---|---|---|
-| `instagram` | instaloader → yt-dlp (reels) → gallery-dl (posts/carousels) → instagram-browser → instagram-embed → opengraph | needs a login (instaloader session) or cookies; id = shortcode |
+| `instagram` | instagram-browser → instaloader → yt-dlp (reels) → gallery-dl (posts/carousels) → instagram-embed → opengraph | needs a login (instaloader session) or cookies; id = shortcode |
 | `tiktok` | yt-dlp → gallery-dl | photo-mode posts via gallery-dl |
 | `youtube` | yt-dlp | Shorts + videos; cap resolution |
 | `pinterest` | gallery-dl → yt-dlp | resolve `pin.it` short links |

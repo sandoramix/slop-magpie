@@ -6,6 +6,11 @@ This file is shown in the app ("What's new") and used as the GitHub release note
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-15
+### Changed
+
+- Instagram saves now try the logged-in browser first, so a dead Instagram session no longer holds up downloads.
+
 ## [2.3.0] - 2026-12-15
 ### Added
 
