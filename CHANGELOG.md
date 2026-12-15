@@ -6,6 +6,11 @@ This file is shown in the app ("What's new") and used as the GitHub release note
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-15
+### Changed
+
+- When the Instagram browser fallback finds no post, the failure message now says what the page loaded (login wall, API calls seen), so a broken save can be diagnosed.
+
 ## [2.3.1] - 2026-12-15
 ### Changed
 
