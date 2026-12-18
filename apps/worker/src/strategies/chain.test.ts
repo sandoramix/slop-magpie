@@ -34,3 +34,25 @@ describe("runChain", () => {
     expect(outcome).toMatchObject({ ok: true, strategy: "opengraph" });
   });
 });
+
+describe("linked comment", () => {
+  const found = { id: "1", text: "hi" };
+  const withMedia: Strategy = {
+    id: "yt-dlp",
+    fetch: () => Promise.resolve({ kind: "video", files: [{ path: "/x", mime: "video/mp4", type: "video" }], rawMeta: {} }),
+    probe: () => Promise.resolve("unknown"),
+  };
+  const reader: Strategy = {
+    id: "instaloader",
+    fetch: () => Promise.reject(new Error("unused")),
+    readComment: () => Promise.resolve(found),
+    probe: () => Promise.resolve("unknown"),
+  };
+  const log = { warn: () => undefined } as unknown as StrategyContext["log"];
+  const ctx = { url: "https://www.instagram.com/p/abcde", commentId: "1", log } as unknown as StrategyContext;
+
+  it("asks another reader when the winner came without it", async () => {
+    const outcome = await runChain([withMedia, reader], ctx);
+    expect(outcome).toMatchObject({ ok: true, strategy: "yt-dlp", result: { comment: found } });
+  });
+});

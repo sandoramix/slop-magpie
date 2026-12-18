@@ -202,6 +202,13 @@ export const instaloader: Strategy = {
     };
   },
 
+  async readComment(ctx) {
+    const shortcode = shortcodeOf(ctx.url);
+    if (!ctx.login || !shortcode || !ctx.commentId) return undefined;
+    await mkdir(path.dirname(ctx.login.sessionFile), { recursive: true, mode: 0o700 });
+    return readComment(ctx, ctx.login, path.join(ctx.tmpDir, "instaloader-comment"), shortcode, ctx.commentId);
+  },
+
   async probe(ctx) {
     const shortcode = shortcodeOf(ctx.url);
     // never logs in: a probe must not spend a login attempt
