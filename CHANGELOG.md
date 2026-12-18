@@ -6,6 +6,11 @@ This file is shown in the app ("What's new") and used as the GitHub release note
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-18
+### Fixed
+
+- Sharing a link to an Instagram comment saves the comment text again. It was left empty whenever the post was downloaded through anything but instaloader. For a post already saved without it, download it again.
+
 ## [2.4.0] - 2026-12-15
 ### Added
 

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { PostGoneError } from "./errors.ts";
 import { downloadMedia, HttpStatusError } from "./download.ts";
 import { type EmbeddedPost, mediaFrom, mediaUrls } from "./instagram-embed.ts";
-import { type FetchedFile, type FetchResult, kindOf, type Strategy, type StrategyContext, USER_AGENT } from "./types.ts";
+import { findApiComment, parseApiJson } from "./instagram-comments.ts";
+import { type FetchedComment, type FetchedFile, type FetchResult, kindOf, type Strategy, type StrategyContext, USER_AGENT } from "./types.ts";
 
 // Technique from mifi/SimpleInstaBot (instauto): drive a real, logged-in browser and read the JSON Instagram's own
 // web app loads (graphql / api/v1) instead of scraping markup. Nothing is clicked; the page is only opened.
@@ -93,22 +94,42 @@ export function mediaIdOf(shortcode: string): string {
   return id.toString();
 }
 
-const MediaInfoReply = z.object({ status: z.number(), body: z.string() });
+const ApiReply = z.object({ status: z.number(), body: z.string() });
 
-/** `GET /api/v1/media/<id>/info/` made by the page itself; `note` says what came back when there is no post. */
-async function mediaInfo(page: Page, mediaId: string, csrf: string): Promise<{ post: unknown; note: string }> {
+/** A web API GET made by the page itself; `note` says what came back when it is not JSON. */
+async function apiGet(page: Page, path: string, csrf: string): Promise<{ json: unknown; note: string }> {
   const headers = { "x-ig-app-id": "936619743392459", "x-csrftoken": csrf, "x-requested-with": "XMLHttpRequest", accept: "*/*" };
   // a string, because this file has no DOM types; it runs in the page
   const script = `(async () => {
-    const r = await fetch("/api/v1/media/" + ${JSON.stringify(mediaId)} + "/info/", { credentials: "include", headers: ${JSON.stringify(headers)} });
+    const r = await fetch(${JSON.stringify(path)}, { credentials: "include", headers: ${JSON.stringify(headers)} });
     return { status: r.status, body: await r.text() };
   })()`;
-  const reply = MediaInfoReply.safeParse(await page.evaluate(script));
-  if (!reply.success) return { post: null, note: "no reply" };
+  const reply = ApiReply.safeParse(await page.evaluate(script));
+  if (!reply.success) return { json: null, note: "no reply" };
   try {
-    return { post: JSON.parse(reply.data.body) as unknown, note: `HTTP ${reply.data.status}` };
+    return { json: parseApiJson(reply.data.body), note: `HTTP ${reply.data.status}` };
   } catch {
-    return { post: null, note: `HTTP ${reply.data.status}, not JSON: ${reply.data.body.slice(0, 80).replace(/\s+/g, " ")}` };
+    return { json: null, note: `HTTP ${reply.data.status}, not JSON: ${reply.data.body.slice(0, 80).replace(/\s+/g, " ")}` };
+  }
+}
+
+/** The linked comment, asked from inside the logged-in page. Never throws: a comment must not cost the post. */
+async function pageComment(ctx: StrategyContext, page: Page, shortcode: string, csrf: string): Promise<FetchedComment | undefined> {
+  const commentId = ctx.commentId;
+  if (!commentId) return undefined;
+  const notes: string[] = [];
+  try {
+    const get = async (path: string) => {
+      const reply = await apiGet(page, path, csrf);
+      notes.push(reply.note);
+      return reply.json;
+    };
+    const found = await findApiComment(get, mediaIdOf(shortcode), commentId);
+    if (!found) ctx.log.warn({ commentId, replies: notes }, "instagram-browser did not find the shared comment");
+    return found;
+  } catch (error) {
+    ctx.log.warn({ err: error, commentId }, "instagram-browser could not read the shared comment");
+    return undefined;
   }
 }
 
@@ -208,7 +229,8 @@ export function inlinePost(html: string, shortcode: string): BrowserPost | null 
 
 const exists = (file: string) => access(file).then(() => true, () => false);
 
-async function openPost(ctx: StrategyContext, shortcode: string): Promise<BrowserPost | null> {
+/** A logged-in Chromium page, limited to Instagram's hosts, for the duration of `use`. */
+async function withPage<T>(ctx: StrategyContext, use: (page: Page, csrf: string) => Promise<T>): Promise<T> {
   const executablePath = ctx.browserPath;
   if (!executablePath || !(await exists(executablePath))) throw new Error("instagram-browser: no Chromium installed (CHROMIUM_PATH)");
   if (!ctx.cookiesFile) throw new Error("instagram-browser: no Instagram cookies (upload them in Settings → Instagram login)");
@@ -233,7 +255,19 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
       if (!ALLOWED_HOST.test(host) || BLOCKED_RESOURCES.has(request.resourceType())) void request.abort();
       else void request.continue();
     });
+    return await use(page, cookies.find((c) => c.name === "csrftoken")?.value ?? "");
+  } finally {
+    ctx.signal?.removeEventListener("abort", onAbort);
+    await browser.close().catch(() => undefined);
+  }
+}
 
+async function gotoPost(page: Page, shortcode: string): Promise<void> {
+  await page.goto(`https://www.instagram.com/p/${shortcode}/?hl=en`, { waitUntil: "networkidle2", timeout: PAGE_TIMEOUT_MS });
+  if (page.url().includes("/accounts/login")) throw new Error("instagram-browser: login required (session cookies are dead)");
+}
+
+async function openPost(ctx: StrategyContext, page: Page, shortcode: string, csrf: string): Promise<BrowserPost> {
     let found: BrowserPost | null = null;
     // what the page did load, so a miss says why (login wall, other endpoint, other JSON shape)
     const seen: string[] = [];
@@ -258,8 +292,7 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
     };
     page.on("response", onResponse);
 
-    await page.goto(`https://www.instagram.com/p/${shortcode}/?hl=en`, { waitUntil: "networkidle2", timeout: PAGE_TIMEOUT_MS });
-    if (page.url().includes("/accounts/login")) throw new Error("instagram-browser: login required (session cookies are dead)");
+    await gotoPost(page, shortcode);
     await Promise.allSettled([...pending]);
 
     // the page also embeds the post as inline JSON when it was server-rendered
@@ -271,9 +304,8 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
     // the logged-in page (same origin, session cookies). Same endpoint and app id that instauto and gallery-dl use.
     let apiNote = "";
     if (!found) {
-      const csrf = cookies.find((c) => c.name === "csrftoken")?.value ?? "";
-      const reply = await mediaInfo(page, mediaIdOf(shortcode), csrf);
-      found = reply.post ? parseWebJson(reply.post, shortcode) : null;
+      const reply = await apiGet(page, `/api/v1/media/${mediaIdOf(shortcode)}/info/`, csrf);
+      found = reply.json ? parseWebJson(reply.json, shortcode) : null;
       if (!found?.media.length) {
         found = null;
         apiNote = `, media info: ${reply.note}`;
@@ -285,10 +317,6 @@ async function openPost(ctx: StrategyContext, shortcode: string): Promise<Browse
       throw new Error(`instagram-browser: no post data. page ${path}, title "${(await page.title()).slice(0, 60)}", ${scripts} inline JSON blocks, shortcode in html: ${html.includes(shortcode)}, mismatch: ${inlineMiss(html, shortcode)}, api calls: ${seen.join("; ") || "none"}${apiNote}`);
     }
     return found;
-  } finally {
-    ctx.signal?.removeEventListener("abort", onAbort);
-    await browser.close().catch(() => undefined);
-  }
 }
 
 /**
@@ -301,8 +329,10 @@ export const instagramBrowser: Strategy = {
   async fetch(ctx): Promise<FetchResult> {
     const shortcode = SHORTCODE.exec(ctx.url)?.[1];
     if (!shortcode) throw new Error("not an Instagram post URL");
-    const post = await openPost(ctx, shortcode);
-    if (!post) throw new Error("the page loaded no post data (private or removed post, or Instagram changed its JSON)");
+    const { post, comment } = await withPage(ctx, async (page, csrf) => {
+      const post = await openPost(ctx, page, shortcode, csrf);
+      return { post, comment: await pageComment(ctx, page, shortcode, csrf) };
+    });
 
     const files: FetchedFile[] = [];
     for (const [i, m] of post.media.entries()) {
@@ -319,9 +349,19 @@ export const instagramBrowser: Strategy = {
       ...(post.handle || post.name ? { author: { ...(post.handle ? { handle: post.handle } : {}), ...(post.name ? { name: post.name } : {}) } } : {}),
       ...(post.caption ? { caption: post.caption } : {}),
       ...(post.postedAt ? { postedAt: post.postedAt } : {}),
+      ...(comment ? { comment } : {}),
       files,
       rawMeta: { shortcode, via: "browser", files: files.length },
     };
+  },
+
+  async readComment(ctx) {
+    const shortcode = SHORTCODE.exec(ctx.url)?.[1];
+    if (!shortcode) return undefined;
+    return withPage(ctx, async (page, csrf) => {
+      await gotoPost(page, shortcode);
+      return pageComment(ctx, page, shortcode, csrf);
+    });
   },
 
   // a browser launch is too heavy for a bulk existence check

@@ -76,6 +76,8 @@ export interface StrategyContext {
 export interface Strategy {
   id: StrategyId;
   fetch(ctx: StrategyContext): Promise<FetchResult>;
+  /** Reads only the comment `ctx.commentId` names, for when another strategy delivered the post without it. */
+  readComment?(ctx: StrategyContext): Promise<FetchedComment | undefined>;
   /** Cheap "does it still exist" check for source-check; no download. */
   probe(ctx: StrategyContext): Promise<"available" | "gone" | "unknown">;
 }
